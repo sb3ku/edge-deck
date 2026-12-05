@@ -54,6 +54,22 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 To run from source instead: `npm install`, then `npm start`.
 
+## Mac
+
+Edge Deck also runs on macOS 13 or later as a menu bar app, **Edge Deck.app**: the same dashboard in its own window, full screen on the XENEON EDGE (found by name or its 2560 × 720 shape).
+
+1. Install [Node.js](https://nodejs.org) 20 or later (`brew install node`) and Xcode's command line tools (`xcode-select --install`).
+2. Run `mac/build.sh --install`. It builds the app, copies it to Applications and opens it.
+
+The icon in the menu bar shows the deck full screen or in a window, moves it to another display, turns on **Open at Login** and quits. Press Esc on the deck to leave full screen. Saved passwords and tokens are encrypted with a key in your login Keychain (macOS asks once; choose **Always Allow**). The service log is in `~/Library/Logs/Edge Deck/service.log`.
+
+What differs from Windows:
+
+- Music without Spotify sign-in follows the Spotify or Music app (macOS asks to allow Automation once).
+- Quick controls switch Wi-Fi, Bluetooth and dark mode; Night light opens Displays settings. Wi-Fi network names need Location Services for Edge Deck.
+- PC stats show CPU, Apple GPU and memory; macOS does not share the CPU temperature.
+- No self-update yet: pull the repository and run `mac/build.sh --install` again.
+
 ## Setup
 
 Everything is set up on the dashboard under **Customize**.

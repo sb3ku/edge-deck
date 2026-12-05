@@ -1,6 +1,8 @@
 // Runs on plain Node.js (the dashboard itself is an Edge window). lib/runtime.cjs
 // supplies the few desktop services Electron used to provide.
-const {createApp,createScreen,createSafeStorage,shell,fileIcon,chooseFile}=require('./lib/runtime.cjs');
+// On a Mac the service runs inside Edge Deck.app (mac/), which supplies the same services.
+const mac=process.platform==='darwin';
+const {createApp,createScreen,createSafeStorage,shell,fileIcon,chooseFile}=require(mac?'./lib/mac-host.cjs':'./lib/runtime.cjs');
 const app=createApp(),screen=createScreen(),safeStorage=createSafeStorage(()=>app.getPath('userData'));
 const path=require('node:path');
 const os=require('node:os');
@@ -45,7 +47,7 @@ async function startReprint(id,planId){
 }
 const {createBambuCloud}=require('./lib/bambu-cloud.cjs');
 const {createSpotifyCanvas}=require('./lib/spotify-canvas.cjs');
-const {createTray}=require('./lib/tray.cjs');
+const {createTray}=require(mac?'./lib/mac-host.cjs':'./lib/tray.cjs');
 const {createUpdater,repoFrom}=require('./lib/updater.cjs');
 const {createNotifier}=require('./lib/notifier.cjs');
 const {createPcStats}=require('./lib/pc-stats.cjs');
@@ -73,7 +75,7 @@ const {createToastLines}=require('./lib/toast.cjs');
 let notifier=null,notifyTimer=null;
 const packageInfo=require('./package.json');
 let tray=null,updater=null;
-const {createWindowsIntegration}=require('./lib/windows-integration.cjs');
+const {createWindowsIntegration}=mac?{createWindowsIntegration:()=>require('./lib/mac-host.cjs').createMacIntegration()}:require('./lib/windows-integration.cjs');
 const {createWeatherBridge}=require('./lib/weather.cjs');
 const {createCalendar}=require('./lib/calendar.cjs');
 const {createAppIcons,ICON_ID}=require('./lib/app-icons.cjs');
@@ -135,7 +137,7 @@ function state() {
   });
   // Verification stays deterministic: a game in front must not change the UI under test.
   const presence=verify?'normal':['fullscreen','away'].includes(mediaState.presence)?mediaState.presence:'normal';
-  return {config:publicConfig,media:mediaState,spotify:spotifyState,weather:weatherState,calendar:calendar?calendar.state():{configured:false,events:[],updatedAt:null,error:null},tasks:tasksWithUsage(),printers:printerStates,bambuCloud:bambuCloud?.state()||{connected:false},pc:pcStats?.state()||null,screenTime:screenTime?.state()||null,controls:systemControls?.state()||null,update:updater?.state()||{state:'idle',current:packageInfo.version},spotifyCanvas:{...(canvasClient?.state()||{connected:false}),trackUri:canvasState.trackUri,url:canvasState.url},power:powerState(publicConfig.power?.mode,presence),approvals:approvals?approvals.list():[],system:{presence,claudeApprovals,hostname:os.hostname(),fullscreen:Boolean(dashboardWindow?.isFullScreen?.() || win?.isFullScreen()),windowsIntegration:windowsIntegration.getState()},updatedAt:new Date().toISOString()};
+  return {config:publicConfig,media:mediaState,spotify:spotifyState,weather:weatherState,calendar:calendar?calendar.state():{configured:false,events:[],updatedAt:null,error:null},tasks:tasksWithUsage(),printers:printerStates,bambuCloud:bambuCloud?.state()||{connected:false},pc:pcStats?.state()||null,screenTime:screenTime?.state()||null,controls:systemControls?.state()||null,update:updater?.state()||{state:'idle',current:packageInfo.version},spotifyCanvas:{...(canvasClient?.state()||{connected:false}),trackUri:canvasState.trackUri,url:canvasState.url},power:powerState(publicConfig.power?.mode,presence),approvals:approvals?approvals.list():[],system:{platform:process.platform,presence,claudeApprovals,hostname:os.hostname(),fullscreen:Boolean(dashboardWindow?.isFullScreen?.() || win?.isFullScreen()),windowsIntegration:windowsIntegration.getState()},updatedAt:new Date().toISOString()};
 }
 async function pollSpotify(){if(spotifyBusy)return;spotifyBusy=true;try{spotifyState={...await spotify.getState(),player:spotifyState.player??null};broadcast();}catch{spotifyState={...spotifyState,error:'Spotify connection is unavailable.'};}finally{spotifyBusy=false;}}
 // Spotify's player state is polled faster while music plays so progress,
@@ -331,7 +333,7 @@ async function start() {
 }
 async function startBrowser() {
   const {createBrowserHost}=require('./lib/browser-host.cjs');
-  const {createDashboardWindow}=require('./lib/browser-window.cjs');
+  const {createDashboardWindow}=require(mac?'./lib/mac-host.cjs':'./lib/browser-window.cjs');
   const operations={
     'state:get':()=>state(),
     'state:wait':version=>waitForState(Number.isInteger(version)?version:-1),
@@ -423,13 +425,13 @@ async function startBrowser() {
     screenTime=createScreenTime({directory:app.getPath('userData'),onChange:()=>{if(!screenTimeTimer)screenTimeTimer=setTimeout(()=>{screenTimeTimer=null;broadcast();},30000);}});
     syncPcStats();
     notifier=createNotifier({send:note=>tray?.send(toastLine(note)),settings:()=>config.publicConfig().notifications});
-    // Updates from GitHub releases: a minute after start, then every six hours.
-    updater=createUpdater({root:__dirname,version:packageInfo.version,repo:repoFrom(packageInfo),onChange:status=>{
+    // Updates from GitHub releases (Windows installs; the Mac app is rebuilt from source): a minute after start, then every six hours.
+    if(!mac)updater=createUpdater({root:__dirname,version:packageInfo.version,repo:repoFrom(packageInfo),onChange:status=>{
       if(status.state==='available')tray?.send(`update ${status.latest}`);else if(status.state==='current')tray?.send('current');
       broadcast();
     }});
-    setTimeout(()=>checkForUpdate(false),60000).unref?.();
-    setInterval(()=>checkForUpdate(false),6*3600000).unref?.();
+    if(updater)setTimeout(()=>checkForUpdate(false),60000).unref?.();
+    if(updater)setInterval(()=>checkForUpdate(false),6*3600000).unref?.();
   }
   void pollSpotify();spotifyTimer=setInterval(pollSpotify,5000);
   if(!verify)void pollPlayer();

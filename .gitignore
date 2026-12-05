@@ -11,3 +11,7 @@ VERIFICATION.md
 # see src/assets/printers/README.md.
 src/assets/printers/*
 !src/assets/printers/README.md
+
+# Mac app build output
+dist/
+mac/.build/
