@@ -1619,6 +1619,7 @@ async function toggleCpuSensor(enable) {
 function cpuSensorNote(pc) {
   const sensor = pc.cpuSensor || {};
   const note = el('div', 'pc-stats-note');
+  if (state.system?.platform === 'darwin') return note; // macOS does not share CPU temperature with apps
   if (!['intel', 'amd'].includes(sensor.vendor)) note.append(el('small', '', 'CPU temperature appears when HWiNFO or Core Temp is running.'));
   else if (sensor.enabled) note.append(el('small', '', 'Starting the CPU temperature sensor…'));
   else note.append(el('small', '', sensor.driver ? 'CPU temperature is off.' : 'CPU temperature is off. Turning it on installs the signed PawnIO driver.'), button('Turn on', () => toggleCpuSensor(true), { className: 'button subtle pc-sensor-button', disabled: preview || typeof bridge.setCpuSensor !== 'function' }));
@@ -2163,12 +2164,14 @@ async function settingsDisplay(content) {
     noteRow.append(noteCopy, noteToggle); content.append(noteRow);
   }
   if (pcSection.childNodes.length) { settingsSection(content, 'PC'); content.append(...pcSection.childNodes); }
-  settingsSection(content, 'Windows');
+  const onMac = state.system?.platform === 'darwin';
+  const startLabel = onMac ? 'Open at login' : 'Start with Windows';
+  settingsSection(content, onMac ? 'Mac' : 'Windows');
   const integration = state.system?.windowsIntegration || { supported: false };
   const desktopAvailable = integration.supported === true && typeof bridge.createDesktopShortcut === 'function';
   const startupAvailable = integration.supported === true && typeof bridge.setStartup === 'function';
   const startupRow = el('div', 'settings-row');
-  const startupCopy = el('div'); startupCopy.append(el('p', 'settings-row-title', 'Start with Windows'), el('small', '', 'Open Edge Deck full screen when you sign in.'));
+  const startupCopy = el('div'); startupCopy.append(el('p', 'settings-row-title', startLabel), el('small', '', `Open Edge Deck full screen when you ${onMac ? 'log in' : 'sign in'}.`));
   const startupToggle = button('', async () => {
     startupToggle.disabled = true; startupToggle.setAttribute('aria-busy', 'true');
     try {
@@ -2177,11 +2180,11 @@ async function settingsDisplay(content) {
       updateState(next);
       if (dialog.open && activeTab === 'display') renderSettings();
       const saved = next?.system?.windowsIntegration;
-      toast(['blocked_by_windows','unknown'].includes(saved?.startupStatus) ? saved.message : saved?.startupEnabled ? 'Edge Deck will open when you sign in' : 'Start with Windows is off');
+      toast(['blocked_by_windows','unknown'].includes(saved?.startupStatus) ? saved.message : saved?.startupEnabled ? `Edge Deck will open when you ${onMac ? 'log in' : 'sign in'}` : `${startLabel} is off`);
     } finally {
       startupToggle.disabled = !startupAvailable; startupToggle.removeAttribute('aria-busy');
     }
-  }, { className: 'toggle', label: 'Start with Windows', disabled: !startupAvailable });
+  }, { className: 'toggle', label: startLabel, disabled: !startupAvailable });
   startupToggle.setAttribute('role', 'switch'); startupToggle.setAttribute('aria-checked', String((integration.startupShortcutPresent ?? integration.startupEnabled) === true));
   startupRow.append(startupCopy, startupToggle); content.append(startupRow);
   if (integration.message) content.append(el('p', 'notice', integration.message));
@@ -2194,7 +2197,7 @@ async function settingsDisplay(content) {
       toast('Edge Deck shortcut created on your desktop');
     } finally { shortcutButton.disabled = !desktopAvailable; }
   }, { icon: 'app', disabled: !desktopAvailable });
-  shortcutActions.append(shortcutButton); content.append(shortcutActions);
+  shortcutActions.append(shortcutButton); if (!onMac) content.append(shortcutActions);
   if (!integration.supported) content.append(el('p', 'empty-compact', 'Desktop shortcuts and startup settings are available in the Windows app.'));
   const actions = el('div', 'form-actions'); actions.append(button('Toggle full screen', () => bridge.fullscreen(), { icon: 'fullscreen' })); content.append(actions);
   const displays = el('div', 'settings-block'); displays.append(el('h3', '', 'Choose a display')); content.append(displays);
